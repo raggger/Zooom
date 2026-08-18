@@ -1,0 +1,1767 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Finscape Integration Tracker</title>
+<meta name="robots" content="noindex, nofollow" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Inter', -apple-system, sans-serif; background: #FFFFFF; color: #1A2027; }
+  input, select, textarea { font-family: inherit; }
+  textarea:focus, input:focus { outline: none; }
+  .item-actions { opacity: 0.35; transition: opacity 0.1s; }
+  .ws-item:hover .item-actions { opacity: 1; }
+  .item-actions:hover { opacity: 1; }
+  .status-select { appearance: none; -webkit-appearance: none; }
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-thumb { background: #D8DAD5; border-radius: 4px; }
+  .card { background: var(--card-bg, #fff); border: 1px solid var(--card-border, #E7E9E6); box-shadow: 0 1px 2px rgba(16,24,20,0.04), 0 8px 24px rgba(16,24,20,0.05); transition: background 0.15s, border-color 0.15s; }
+  body { transition: background 0.15s; }
+  .btn-primary:hover { filter: brightness(1.08); }
+  .expand-panel { animation: slideDown 0.2s ease-out; }
+  @keyframes slideDown { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
+  .print-only { display: none; }
+  @media print {
+    .no-print { display: none !important; }
+    .print-only { display: flex !important; }
+    .card { box-shadow: none !important; border: 1px solid #ddd !important; }
+  }
+</style>
+</head>
+<body>
+<div id="root">
+  <div style="padding:60px 40px;font-family:sans-serif;color:#888;">Loading…</div>
+</div>
+<script>
+  window.addEventListener('error', function(e) {
+    var root = document.getElementById('root');
+    if (root && (typeof React === 'undefined' || typeof ReactDOM === 'undefined')) {
+      root.innerHTML = '<div style="padding:60px 40px;font-family:sans-serif;max-width:600px;">' +
+        '<h2 style="color:#C25450;">Could not load required scripts</h2>' +
+        '<p style="color:#555;line-height:1.6;">This page needs to load React from a public CDN, and that request failed — likely blocked by your network/firewall or an ad-blocker. ' +
+        'Try disabling ad-blockers for this page, or opening it on a different network.</p>' +
+        '<p style="color:#999;font-size:13px;">Technical detail: ' + e.message + '</p></div>';
+    }
+  });
+</script>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script>
+  if (typeof React === 'undefined') {
+    document.write('<script src="https://unpkg.com/react@18/umd/react.production.min.js"><\/script>');
+  }
+</script>
+<script>
+  if (typeof ReactDOM === 'undefined') {
+    document.write('<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"><\/script>');
+  }
+</script>
+
+<script>
+const {
+  useState,
+  useEffect,
+  useCallback
+} = React;
+const STATUS = {
+  "Completed": {
+    color: "#0E9B7A",
+    bg: "#E7F7F1"
+  },
+  "In - progress": {
+    color: "#C08A1E",
+    bg: "#FBF3E1"
+  },
+  "Yet to start": {
+    color: "#C25450",
+    bg: "#FBEBEA"
+  }
+};
+const STATUS_KEYS = Object.keys(STATUS);
+const TEAL = "#0F8B8D";
+const TEAL_DEEP = "#0B6E70";
+const EMERALD = "#1FD9A0";
+const STORAGE_KEY = "finscape-tracker-data";
+const NOTES_STORAGE_KEY = "finscape-tracker-notes";
+const DARKMODE_STORAGE_KEY = "finscape-tracker-darkmode";
+const DEFAULT_DATA = {
+  workstreams: [{
+    id: "wsA",
+    name: "Client Queries Phase 1",
+    status: "Completed",
+    items: [{
+      id: "i1",
+      text: "User Admin",
+      done: true,
+      note: ""
+    }, {
+      id: "i2",
+      text: "Data Transfer",
+      done: true,
+      note: ""
+    }, {
+      id: "i3",
+      text: "Troubleshoot Admin Problem",
+      done: true,
+      note: ""
+    }]
+  }, {
+    id: "wsB",
+    name: "Client Queries Phase 2",
+    status: "In - progress",
+    items: [{
+      id: "i4",
+      text: "Data Comprehension / Data WatchAlongs",
+      done: false,
+      note: ""
+    }, {
+      id: "i5",
+      text: "How do I enqueries",
+      done: false,
+      note: ""
+    }, {
+      id: "i6",
+      text: "2nd-line Client Queries",
+      done: false,
+      note: ""
+    }]
+  }, {
+    id: "wsC",
+    name: "Onboarding",
+    status: "In - progress",
+    items: [{
+      id: "i7",
+      text: "Opportunity Sales - Lost. Report to Access removal completed",
+      done: true,
+      note: ""
+    }, {
+      id: "i8",
+      text: "Proceed with existing Onboarding Flow",
+      done: false,
+      note: ""
+    }, {
+      id: "i9",
+      text: "Simplified Onboarding Record type - pushed back",
+      done: false,
+      note: ""
+    }, {
+      id: "i10",
+      text: "Project Tracking - Project Code - initiated",
+      done: false,
+      note: ""
+    }]
+  }, {
+    id: "wsD",
+    name: "Mailbox Transition",
+    status: "In - progress",
+    items: [{
+      id: "i11",
+      text: "Draft coms - ready",
+      done: false,
+      note: ""
+    }, {
+      id: "i12",
+      text: "Tentative dates - ready",
+      done: false,
+      note: ""
+    }, {
+      id: "i13",
+      text: "Bella - no objection",
+      done: false,
+      note: ""
+    }, {
+      id: "i14",
+      text: "Guy - yet to review",
+      done: false,
+      note: ""
+    }]
+  }, {
+    id: "wsE",
+    name: "Sales Alignment",
+    status: "In - progress",
+    items: [{
+      id: "i15",
+      text: "David - delayed",
+      done: false,
+      note: ""
+    }]
+  }, {
+    id: "wsF",
+    name: "Fin Testing",
+    status: "Yet to start",
+    items: [{
+      id: "i16",
+      text: "Access to Fin",
+      done: false,
+      note: ""
+    }, {
+      id: "i17",
+      text: "Creation of documentation",
+      done: false,
+      note: ""
+    }, {
+      id: "i18",
+      text: "Moving documents to Fin's location",
+      done: false,
+      note: ""
+    }]
+  }, {
+    id: "wsG",
+    name: "Isaak Tasks",
+    status: "In - progress",
+    items: []
+  }],
+  risks: [],
+  meta: {
+    lastUpdated: null
+  }
+};
+function uid() {
+  return Math.random().toString(36).slice(2, 10);
+}
+function WireMesh({
+  style
+}) {
+  const strands = Array.from({
+    length: 26
+  });
+  return /*#__PURE__*/React.createElement("svg", {
+    viewBox: "0 0 900 320",
+    style: style,
+    preserveAspectRatio: "none"
+  }, /*#__PURE__*/React.createElement("defs", null, /*#__PURE__*/React.createElement("linearGradient", {
+    id: "meshGrad",
+    x1: "20%",
+    y1: "0%",
+    x2: "80%",
+    y2: "100%"
+  }, /*#__PURE__*/React.createElement("stop", {
+    offset: "0%",
+    stopColor: EMERALD
+  }), /*#__PURE__*/React.createElement("stop", {
+    offset: "100%",
+    stopColor: TEAL_DEEP
+  }))), strands.map((_, i) => {
+    const t = i / (strands.length - 1);
+    const yOff = t * 40 - 20;
+    const amp = 60 + t * 30;
+    return /*#__PURE__*/React.createElement("path", {
+      key: i,
+      d: `M ${620 + t * 40},${-20 + yOff} C ${760 + t * 20},${60 + amp * 0.4} ${560 - t * 10},${140 + amp} ${700 + t * 30},${340 + yOff * 0.6}`,
+      fill: "none",
+      stroke: "url(#meshGrad)",
+      strokeWidth: "1",
+      opacity: 0.35 + t * 0.5
+    });
+  }));
+}
+
+// Minimal inline icon set (avoids relying on lucide's React bindings inside Babel-in-browser)
+const Icon = ({
+  path,
+  size = 14,
+  color = "currentColor",
+  strokeWidth = 2
+}) => /*#__PURE__*/React.createElement("svg", {
+  width: size,
+  height: size,
+  viewBox: "0 0 24 24",
+  fill: "none",
+  stroke: color,
+  strokeWidth: strokeWidth,
+  strokeLinecap: "round",
+  strokeLinejoin: "round",
+  style: {
+    flexShrink: 0
+  }
+}, path);
+const IconPlus = p => /*#__PURE__*/React.createElement(Icon, {
+  ...p,
+  path: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("line", {
+    x1: "12",
+    y1: "5",
+    x2: "12",
+    y2: "19"
+  }), /*#__PURE__*/React.createElement("line", {
+    x1: "5",
+    y1: "12",
+    x2: "19",
+    y2: "12"
+  }))
+});
+const IconX = p => /*#__PURE__*/React.createElement(Icon, {
+  ...p,
+  path: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("line", {
+    x1: "18",
+    y1: "6",
+    x2: "6",
+    y2: "18"
+  }), /*#__PURE__*/React.createElement("line", {
+    x1: "6",
+    y1: "6",
+    x2: "18",
+    y2: "18"
+  }))
+});
+const IconChevronDown = p => /*#__PURE__*/React.createElement(Icon, {
+  ...p,
+  path: /*#__PURE__*/React.createElement("polyline", {
+    points: "6 9 12 15 18 9"
+  })
+});
+const IconDownload = p => /*#__PURE__*/React.createElement(Icon, {
+  ...p,
+  path: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("path", {
+    d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"
+  }), /*#__PURE__*/React.createElement("polyline", {
+    points: "7 10 12 15 17 10"
+  }), /*#__PURE__*/React.createElement("line", {
+    x1: "12",
+    y1: "15",
+    x2: "12",
+    y2: "3"
+  }))
+});
+const IconAlert = p => /*#__PURE__*/React.createElement(Icon, {
+  ...p,
+  path: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("path", {
+    d: "M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"
+  }), /*#__PURE__*/React.createElement("line", {
+    x1: "12",
+    y1: "9",
+    x2: "12",
+    y2: "13"
+  }), /*#__PURE__*/React.createElement("line", {
+    x1: "12",
+    y1: "17",
+    x2: "12.01",
+    y2: "17"
+  }))
+});
+const IconCircle = p => /*#__PURE__*/React.createElement(Icon, {
+  ...p,
+  path: /*#__PURE__*/React.createElement("circle", {
+    cx: "12",
+    cy: "12",
+    r: "10"
+  })
+});
+const IconCheckCircle = p => /*#__PURE__*/React.createElement(Icon, {
+  ...p,
+  path: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("path", {
+    d: "M22 11.08V12a10 10 0 1 1-5.93-9.14"
+  }), /*#__PURE__*/React.createElement("polyline", {
+    points: "22 4 12 14.01 9 11.01"
+  }))
+});
+const IconClock = p => /*#__PURE__*/React.createElement(Icon, {
+  ...p,
+  path: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("circle", {
+    cx: "12",
+    cy: "12",
+    r: "10"
+  }), /*#__PURE__*/React.createElement("polyline", {
+    points: "12 6 12 12 16 14"
+  }))
+});
+const IconNote = p => /*#__PURE__*/React.createElement(Icon, {
+  ...p,
+  path: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("path", {
+    d: "M21 8v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M17 3l4 4-9 9H8v-4z"
+  }))
+});
+const IconSun = p => /*#__PURE__*/React.createElement(Icon, {
+  ...p,
+  path: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("circle", {
+    cx: "12",
+    cy: "12",
+    r: "4"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"
+  }))
+});
+const IconMoon = p => /*#__PURE__*/React.createElement(Icon, {
+  ...p,
+  path: /*#__PURE__*/React.createElement("path", {
+    d: "M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"
+  })
+});
+const IconMaximize = p => /*#__PURE__*/React.createElement(Icon, {
+  ...p,
+  path: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("polyline", {
+    points: "15 3 21 3 21 9"
+  }), /*#__PURE__*/React.createElement("polyline", {
+    points: "9 21 3 21 3 15"
+  }), /*#__PURE__*/React.createElement("line", {
+    x1: "21",
+    y1: "3",
+    x2: "14",
+    y2: "10"
+  }), /*#__PURE__*/React.createElement("line", {
+    x1: "3",
+    y1: "21",
+    x2: "10",
+    y2: "14"
+  }))
+});
+const IconMinimize = p => /*#__PURE__*/React.createElement(Icon, {
+  ...p,
+  path: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("polyline", {
+    points: "4 14 10 14 10 20"
+  }), /*#__PURE__*/React.createElement("polyline", {
+    points: "20 10 14 10 14 4"
+  }), /*#__PURE__*/React.createElement("line", {
+    x1: "14",
+    y1: "10",
+    x2: "21",
+    y2: "3"
+  }), /*#__PURE__*/React.createElement("line", {
+    x1: "3",
+    y1: "21",
+    x2: "10",
+    y2: "14"
+  }))
+});
+const STATUS_ICON = {
+  "Completed": IconCheckCircle,
+  "In - progress": IconClock,
+  "Yet to start": IconCircle
+};
+function Tracker() {
+  const [data, setData] = useState(DEFAULT_DATA);
+  const [loaded, setLoaded] = useState(false);
+  const [newRisk, setNewRisk] = useState("");
+  const [newItemText, setNewItemText] = useState({});
+  const [newWsName, setNewWsName] = useState("");
+  const [addingWs, setAddingWs] = useState(false);
+  const [saveState, setSaveState] = useState("idle");
+  const [expanded, setExpanded] = useState({});
+  const [confirmDialog, setConfirmDialog] = useState(null); // { message, onConfirm }
+  const [notesList, setNotesList] = useState([]);
+  const [notesSaveState, setNotesSaveState] = useState("idle");
+  const [darkMode, setDarkMode] = useState(false);
+  const [expandedNoteId, setExpandedNoteId] = useState(null);
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) setData(JSON.parse(raw));
+    } catch (e) {/* first run or corrupted, use defaults */}
+    try {
+      const rawNotes = localStorage.getItem(NOTES_STORAGE_KEY);
+      if (rawNotes !== null) {
+        const parsed = JSON.parse(rawNotes);
+        // Migrate old single-string format if present
+        if (typeof parsed === "string") {
+          setNotesList(parsed.trim() ? [{
+            id: uid(),
+            title: "Note 1",
+            text: parsed
+          }] : []);
+        } else if (Array.isArray(parsed)) {
+          setNotesList(parsed);
+        }
+      }
+    } catch (e) {/* no notes yet */}
+    try {
+      const rawDark = localStorage.getItem(DARKMODE_STORAGE_KEY);
+      if (rawDark !== null) setDarkMode(rawDark === "true");
+    } catch (e) {/* default light */}
+    setLoaded(true);
+  }, []);
+  useEffect(() => {
+    if (!loaded) return;
+    try {
+      localStorage.setItem(DARKMODE_STORAGE_KEY, String(darkMode));
+    } catch (e) {/* ignore */}
+  }, [darkMode, loaded]);
+  const persistNotes = useCallback(list => {
+    setNotesSaveState("saving");
+    try {
+      localStorage.setItem(NOTES_STORAGE_KEY, JSON.stringify(list));
+      setNotesList(list);
+      setNotesSaveState("saved");
+      setTimeout(() => setNotesSaveState("idle"), 1200);
+    } catch (e) {
+      setNotesSaveState("error");
+    }
+  }, []);
+  const persist = useCallback(next => {
+    setSaveState("saving");
+    try {
+      const withMeta = {
+        ...next,
+        meta: {
+          lastUpdated: new Date().toISOString()
+        }
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(withMeta));
+      setData(withMeta);
+      setSaveState("saved");
+      setTimeout(() => setSaveState("idle"), 1400);
+    } catch (e) {
+      setSaveState("error");
+    }
+  }, []);
+  if (!loaded) {
+    return /*#__PURE__*/React.createElement("div", {
+      style: {
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        height: "100vh",
+        color: "#6B7280"
+      }
+    }, "Loading tracker…");
+  }
+  const totalItems = data.workstreams.reduce((s, w) => s + w.items.length, 0);
+  const doneItems = data.workstreams.reduce((s, w) => s + w.items.filter(i => i.done).length, 0);
+  const pct = totalItems ? Math.round(doneItems / totalItems * 100) : 0;
+  const statusCounts = STATUS_KEYS.reduce((acc, k) => {
+    acc[k] = data.workstreams.filter(w => w.status === k).length;
+    return acc;
+  }, {});
+  const openRisks = data.risks.filter(r => !r.resolved);
+  function updateWs(wsId, patch) {
+    persist({
+      ...data,
+      workstreams: data.workstreams.map(w => w.id === wsId ? {
+        ...w,
+        ...patch
+      } : w)
+    });
+  }
+  function addItem(wsId) {
+    const text = (newItemText[wsId] || "").trim();
+    if (!text) return;
+    persist({
+      ...data,
+      workstreams: data.workstreams.map(w => w.id === wsId ? {
+        ...w,
+        items: [...w.items, {
+          id: uid(),
+          text,
+          done: false,
+          note: ""
+        }]
+      } : w)
+    });
+    setNewItemText({
+      ...newItemText,
+      [wsId]: ""
+    });
+  }
+  function toggleItem(wsId, itemId) {
+    persist({
+      ...data,
+      workstreams: data.workstreams.map(w => w.id === wsId ? {
+        ...w,
+        items: w.items.map(i => i.id === itemId ? {
+          ...i,
+          done: !i.done
+        } : i)
+      } : w)
+    });
+  }
+  function removeItem(wsId, itemId) {
+    const ws = data.workstreams.find(w => w.id === wsId);
+    const item = ws && ws.items.find(i => i.id === itemId);
+    const label = item ? `"${item.text}"` : "this item";
+    setConfirmDialog({
+      message: `Delete ${label}? This can't be undone.`,
+      onConfirm: () => {
+        persist({
+          ...data,
+          workstreams: data.workstreams.map(w => w.id === wsId ? {
+            ...w,
+            items: w.items.filter(i => i.id !== itemId)
+          } : w)
+        });
+        setConfirmDialog(null);
+      }
+    });
+  }
+  function editItemField(wsId, itemId, field, value) {
+    setData({
+      ...data,
+      workstreams: data.workstreams.map(w => w.id === wsId ? {
+        ...w,
+        items: w.items.map(i => i.id === itemId ? {
+          ...i,
+          [field]: value
+        } : i)
+      } : w)
+    });
+  }
+  function commitEdit() {
+    persist(data);
+  }
+  function addWorkstream() {
+    const name = newWsName.trim();
+    if (!name) return;
+    persist({
+      ...data,
+      workstreams: [...data.workstreams, {
+        id: uid(),
+        name,
+        status: "Yet to start",
+        items: []
+      }]
+    });
+    setNewWsName("");
+    setAddingWs(false);
+  }
+  function removeWorkstream(wsId) {
+    const ws = data.workstreams.find(w => w.id === wsId);
+    const itemCount = ws ? ws.items.length : 0;
+    setConfirmDialog({
+      message: `Delete the entire "${ws ? ws.name : "box"}" box${itemCount ? ` and its ${itemCount} item${itemCount === 1 ? "" : "s"}` : ""}? This can't be undone.`,
+      onConfirm: () => {
+        persist({
+          ...data,
+          workstreams: data.workstreams.filter(w => w.id !== wsId)
+        });
+        setConfirmDialog(null);
+      }
+    });
+  }
+  function addRisk() {
+    const text = newRisk.trim();
+    if (!text) return;
+    persist({
+      ...data,
+      risks: [...data.risks, {
+        id: uid(),
+        text,
+        resolved: false
+      }]
+    });
+    setNewRisk("");
+  }
+  function toggleRisk(riskId) {
+    persist({
+      ...data,
+      risks: data.risks.map(r => r.id === riskId ? {
+        ...r,
+        resolved: !r.resolved
+      } : r)
+    });
+  }
+  function removeRisk(riskId) {
+    const risk = data.risks.find(r => r.id === riskId);
+    setConfirmDialog({
+      message: `Delete this risk${risk ? `: "${risk.text}"` : ""}? This can't be undone.`,
+      onConfirm: () => {
+        persist({
+          ...data,
+          risks: data.risks.filter(r => r.id !== riskId)
+        });
+        setConfirmDialog(null);
+      }
+    });
+  }
+  function toggleExpand(itemId) {
+    setExpanded(prev => ({
+      ...prev,
+      [itemId]: !prev[itemId]
+    }));
+  }
+  function addNote() {
+    const next = [...notesList, {
+      id: uid(),
+      title: `Note ${notesList.length + 1}`,
+      text: ""
+    }];
+    persistNotes(next);
+  }
+  function updateNoteField(noteId, field, value) {
+    setNotesList(prev => prev.map(n => n.id === noteId ? {
+      ...n,
+      [field]: value
+    } : n));
+  }
+  function commitNotes() {
+    persistNotes(notesList);
+  }
+  function removeNote(noteId) {
+    const note = notesList.find(n => n.id === noteId);
+    setConfirmDialog({
+      message: `Delete the note "${note ? note.title : ""}"? This can't be undone.`,
+      onConfirm: () => {
+        persistNotes(notesList.filter(n => n.id !== noteId));
+        setConfirmDialog(null);
+      }
+    });
+  }
+  function exportSingleNoteHtml(note) {
+    const esc = s => (s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const html = `<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>${esc(note.title || "Note")}</title>
+<style>
+  body { font-family: -apple-system, Segoe UI, Arial, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 20px; color: #1A2027; line-height: 1.6; }
+  h1 { font-size: 19px; color: #0F8B8D; border-bottom: 2px solid #E7E9E6; padding-bottom: 10px; }
+  .meta { color: #6B7280; font-size: 12px; margin-bottom: 24px; }
+  pre { white-space: pre-wrap; word-wrap: break-word; font-family: inherit; font-size: 14px; }
+</style></head>
+<body>
+  <h1>${esc(note.title || "Untitled note")}</h1>
+  <div class="meta">Exported ${new Date().toLocaleString()} · Finscape Integration Tracker</div>
+  <pre>${esc(note.text)}</pre>
+</body></html>`;
+    const blob = new Blob([html], {
+      type: "text/html"
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    const safeName = (note.title || "note").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "") || "note";
+    a.download = `${safeName}-${new Date().toISOString().slice(0, 10)}.html`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+  function handleExportPdf() {
+    window.print();
+  }
+  function handleExportNotes() {
+    const esc = s => (s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const sections = notesList.map(n => `
+    <section>
+      <h2>${esc(n.title || "Untitled note")}</h2>
+      <pre>${esc(n.text)}</pre>
+    </section>`).join("\n");
+    const html = `<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>Finscape Tracker Notes</title>
+<style>
+  body { font-family: -apple-system, Segoe UI, Arial, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 20px; color: #1A2027; line-height: 1.6; }
+  h1 { font-size: 20px; color: #0B6E70; border-bottom: 2px solid #E7E9E6; padding-bottom: 10px; }
+  h2 { font-size: 15px; color: #0F8B8D; margin: 28px 0 6px; }
+  .meta { color: #6B7280; font-size: 12px; margin-bottom: 24px; }
+  pre { white-space: pre-wrap; word-wrap: break-word; font-family: inherit; font-size: 14px; margin: 0; }
+  section { border-bottom: 1px solid #F0F0EE; padding-bottom: 14px; }
+</style></head>
+<body>
+  <h1>Finscape Integration Tracker — Notes</h1>
+  <div class="meta">Exported ${new Date().toLocaleString()}</div>
+  ${sections || "<p>No notes yet.</p>"}
+</body></html>`;
+    const blob = new Blob([html], {
+      type: "text/html"
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `finscape-notes-${new Date().toISOString().slice(0, 10)}.html`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+  const dark = darkMode;
+  const line = dark ? "#2A3441" : "#E7E9E6";
+  const textMain = dark ? "#E7ECF2" : "#1A2027";
+  const textMuted = dark ? "#9AA5B4" : "#6B7280";
+  const bgPage = dark ? "#0F1620" : "#FFFFFF";
+  const bgCard = dark ? "#182230" : "#FFFFFF";
+  const bgSubtle = dark ? "#111A24" : "#FAFBFA";
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      "--card-bg": bgCard,
+      "--card-border": line,
+      "--input-bg": bgSubtle,
+      background: bgPage,
+      minHeight: "100vh",
+      color: textMain,
+      transition: "background 0.15s, color 0.15s"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "no-print",
+    style: {
+      position: "relative",
+      overflow: "hidden",
+      borderBottom: `1px solid ${line}`,
+      padding: "32px 40px 30px",
+      background: bgPage
+    }
+  }, /*#__PURE__*/React.createElement(WireMesh, {
+    style: {
+      position: "absolute",
+      top: 0,
+      right: 0,
+      width: "48%",
+      height: "100%",
+      opacity: dark ? 0.55 : 0.9
+    }
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      position: "relative",
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "flex-end",
+      flexWrap: "wrap",
+      gap: 16
+    }
+  }, /*#__PURE__*/React.createElement("div", null), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 10,
+      alignItems: "center"
+    }
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: () => setDarkMode(!darkMode),
+    className: "btn-primary",
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 8,
+      background: dark ? "#1C2733" : "#fff",
+      border: `1px solid ${line}`,
+      color: textMain,
+      borderRadius: 9,
+      padding: "10px 14px",
+      fontSize: 13,
+      fontWeight: 600,
+      cursor: "pointer"
+    },
+    title: darkMode ? "Switch to light mode" : "Switch to dark mode"
+  }, darkMode ? /*#__PURE__*/React.createElement(IconSun, {
+    size: 14,
+    color: textMain
+  }) : /*#__PURE__*/React.createElement(IconMoon, {
+    size: 14,
+    color: textMain
+  })), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 11.5,
+      color: textMuted,
+      fontFamily: "'JetBrains Mono', monospace"
+    }
+  }, saveState === "saving" ? "Saving…" : saveState === "saved" ? "Saved ✓" : data.meta.lastUpdated ? `Updated ${new Date(data.meta.lastUpdated).toLocaleString()}` : ""), /*#__PURE__*/React.createElement("button", {
+    onClick: handleExportPdf,
+    className: "btn-primary",
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 8,
+      background: `linear-gradient(135deg, ${EMERALD}, ${TEAL_DEEP})`,
+      color: "#fff",
+      border: "none",
+      borderRadius: 9,
+      padding: "10px 18px",
+      fontSize: 13,
+      fontWeight: 600,
+      cursor: "pointer",
+      boxShadow: `0 4px 16px rgba(15,139,141,0.3)`
+    }
+  }, /*#__PURE__*/React.createElement(IconDownload, {
+    size: 14,
+    color: "#fff"
+  }), " Export PDF")))), /*#__PURE__*/React.createElement("div", {
+    className: "card",
+    style: {
+      margin: "22px 40px 0",
+      borderRadius: 14,
+      padding: "20px 26px",
+      display: "flex",
+      gap: 32,
+      flexWrap: "wrap",
+      alignItems: "center"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 16
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      position: "relative",
+      width: 58,
+      height: 58
+    }
+  }, /*#__PURE__*/React.createElement("svg", {
+    width: "58",
+    height: "58",
+    viewBox: "0 0 58 58"
+  }, /*#__PURE__*/React.createElement("defs", null, /*#__PURE__*/React.createElement("linearGradient", {
+    id: "ringGrad",
+    x1: "0%",
+    y1: "0%",
+    x2: "100%",
+    y2: "100%"
+  }, /*#__PURE__*/React.createElement("stop", {
+    offset: "0%",
+    stopColor: EMERALD
+  }), /*#__PURE__*/React.createElement("stop", {
+    offset: "100%",
+    stopColor: TEAL_DEEP
+  }))), /*#__PURE__*/React.createElement("circle", {
+    cx: "29",
+    cy: "29",
+    r: "24",
+    fill: "none",
+    stroke: "#EEF1EF",
+    strokeWidth: "6"
+  }), /*#__PURE__*/React.createElement("circle", {
+    cx: "29",
+    cy: "29",
+    r: "24",
+    fill: "none",
+    stroke: "url(#ringGrad)",
+    strokeWidth: "6",
+    strokeDasharray: `${2 * Math.PI * 24}`,
+    strokeDashoffset: `${2 * Math.PI * 24 * (1 - pct / 100)}`,
+    strokeLinecap: "round",
+    transform: "rotate(-90 29 29)"
+  })), /*#__PURE__*/React.createElement("div", {
+    style: {
+      position: "absolute",
+      inset: 0,
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      fontSize: 14,
+      fontWeight: 700,
+      fontFamily: "'JetBrains Mono', monospace",
+      color: textMain
+    }
+  }, pct, "%")), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 21,
+      fontWeight: 700,
+      fontFamily: "'JetBrains Mono', monospace",
+      color: textMain
+    }
+  }, doneItems, /*#__PURE__*/React.createElement("span", {
+    style: {
+      color: textMuted
+    }
+  }, "/", totalItems)), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11.5,
+      color: textMuted
+    }
+  }, "action items closed"))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      width: 1,
+      height: 40,
+      background: line
+    }
+  }), STATUS_KEYS.map(k => /*#__PURE__*/React.createElement("div", {
+    key: k,
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 8
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      width: 9,
+      height: 9,
+      borderRadius: "50%",
+      background: STATUS[k].color,
+      display: "inline-block"
+    }
+  }), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 13,
+      color: "#374151"
+    }
+  }, statusCounts[k] || 0, " ", /*#__PURE__*/React.createElement("span", {
+    style: {
+      color: textMuted
+    }
+  }, k)))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      width: 1,
+      height: 40,
+      background: line
+    }
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 8
+    }
+  }, /*#__PURE__*/React.createElement(IconAlert, {
+    size: 15,
+    color: openRisks.length ? "#C25450" : textMuted
+  }), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 13,
+      color: openRisks.length ? "#C25450" : textMuted,
+      fontWeight: openRisks.length ? 600 : 400
+    }
+  }, openRisks.length, " open risk", openRisks.length === 1 ? "" : "s"))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      padding: "0 40px 34px"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "card",
+    style: {
+      borderRadius: 14,
+      overflow: "hidden"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      padding: "15px 18px",
+      borderBottom: `1px solid ${line}`,
+      display: "flex",
+      alignItems: "center",
+      gap: 8
+    }
+  }, /*#__PURE__*/React.createElement(IconAlert, {
+    size: 15,
+    color: "#C25450"
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 15,
+      fontWeight: 700,
+      fontFamily: "'Space Grotesk', sans-serif",
+      color: textMain
+    }
+  }, "Risks & Blockers")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      padding: "10px 18px"
+    }
+  }, data.risks.length === 0 && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 12.5,
+      color: "#B7BBB4",
+      fontStyle: "italic",
+      padding: "6px 0"
+    }
+  }, "No risks logged"), data.risks.map(r => /*#__PURE__*/React.createElement("div", {
+    key: r.id,
+    className: "ws-item",
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 10,
+      padding: "8px 2px",
+      borderBottom: `1px solid ${line}`
+    }
+  }, /*#__PURE__*/React.createElement("input", {
+    type: "checkbox",
+    checked: r.resolved,
+    onChange: () => toggleRisk(r.id),
+    className: "no-print",
+    style: {
+      accentColor: TEAL,
+      cursor: "pointer"
+    }
+  }), /*#__PURE__*/React.createElement("span", {
+    className: "print-only"
+  }, r.resolved ? /*#__PURE__*/React.createElement(IconCheckCircle, {
+    size: 13,
+    color: "#0E9B7A"
+  }) : /*#__PURE__*/React.createElement(IconAlert, {
+    size: 13,
+    color: "#C25450"
+  })), /*#__PURE__*/React.createElement("span", {
+    style: {
+      flex: 1,
+      fontSize: 13.5,
+      color: r.resolved ? "#9CA3AF" : textMain,
+      textDecoration: r.resolved ? "line-through" : "none"
+    }
+  }, r.text), /*#__PURE__*/React.createElement("button", {
+    onClick: () => removeRisk(r.id),
+    className: "item-actions no-print",
+    title: "Delete risk",
+    style: {
+      transition: "opacity 0.1s",
+      background: "none",
+      border: "none",
+      cursor: "pointer",
+      color: "#B7BBB4",
+      padding: 4
+    }
+  }, /*#__PURE__*/React.createElement(IconX, {
+    size: 13
+  })))), /*#__PURE__*/React.createElement("div", {
+    className: "no-print",
+    style: {
+      display: "flex",
+      gap: 6,
+      marginTop: 10
+    }
+  }, /*#__PURE__*/React.createElement("input", {
+    placeholder: "Add a risk or blocker…",
+    value: newRisk,
+    onChange: e => setNewRisk(e.target.value),
+    onKeyDown: e => e.key === "Enter" && addRisk(),
+    style: {
+      flex: 1,
+      border: `1px solid ${line}`,
+      background: bgSubtle,
+      color: textMain,
+      borderRadius: 8,
+      padding: "9px 11px",
+      fontSize: 12.5
+    }
+  }), /*#__PURE__*/React.createElement("button", {
+    onClick: addRisk,
+    style: {
+      border: "none",
+      background: "linear-gradient(135deg, #E07A76, #C25450)",
+      color: "#fff",
+      borderRadius: 8,
+      width: 34,
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      cursor: "pointer"
+    }
+  }, /*#__PURE__*/React.createElement(IconPlus, {
+    size: 14,
+    color: "#fff"
+  })))))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      padding: "22px 40px",
+      display: "grid",
+      gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
+      gap: 18
+    }
+  }, data.workstreams.map(ws => {
+    const wsDone = ws.items.filter(i => i.done).length;
+    const StatusIcon = STATUS_ICON[ws.status] || IconCircle;
+    const sc = STATUS[ws.status] || STATUS["Yet to start"];
+    return /*#__PURE__*/React.createElement("div", {
+      key: ws.id,
+      className: "card",
+      style: {
+        borderRadius: 14,
+        overflow: "hidden",
+        display: "flex",
+        flexDirection: "column"
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        padding: "15px 18px",
+        borderBottom: `1px solid ${line}`,
+        display: "flex",
+        justifyContent: "space-between",
+        alignItems: "center",
+        gap: 8
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 15,
+        fontWeight: 700,
+        fontFamily: "'Space Grotesk', sans-serif",
+        color: textMain
+      }
+    }, ws.name), /*#__PURE__*/React.createElement("button", {
+      onClick: () => removeWorkstream(ws.id),
+      className: "no-print",
+      style: {
+        background: "none",
+        border: "none",
+        cursor: "pointer",
+        color: "#B7BBB4",
+        padding: 2
+      }
+    }, /*#__PURE__*/React.createElement(IconX, {
+      size: 14
+    }))), /*#__PURE__*/React.createElement("div", {
+      style: {
+        padding: "11px 18px",
+        borderBottom: `1px solid ${line}`,
+        background: sc.bg
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "no-print",
+      style: {
+        position: "relative"
+      }
+    }, /*#__PURE__*/React.createElement("select", {
+      className: "status-select",
+      value: ws.status,
+      onChange: e => updateWs(ws.id, {
+        status: e.target.value
+      }),
+      style: {
+        width: "100%",
+        border: "none",
+        background: "transparent",
+        fontSize: 12.5,
+        fontWeight: 600,
+        color: sc.color,
+        cursor: "pointer",
+        padding: "2px 20px 2px 0"
+      }
+    }, STATUS_KEYS.map(k => /*#__PURE__*/React.createElement("option", {
+      key: k,
+      value: k
+    }, k))), /*#__PURE__*/React.createElement(IconChevronDown, {
+      size: 13,
+      color: sc.color,
+      style: {
+        position: "absolute",
+        right: 0,
+        top: 4,
+        pointerEvents: "none"
+      }
+    })), /*#__PURE__*/React.createElement("div", {
+      className: "print-only",
+      style: {
+        fontSize: 12.5,
+        fontWeight: 600,
+        color: sc.color,
+        alignItems: "center",
+        gap: 6
+      }
+    }, /*#__PURE__*/React.createElement(StatusIcon, {
+      size: 13,
+      color: sc.color
+    }), " ", ws.status, " ", /*#__PURE__*/React.createElement("span", {
+      style: {
+        color: textMuted,
+        fontWeight: 400
+      }
+    }, "· ", wsDone, "/", ws.items.length))), /*#__PURE__*/React.createElement("div", {
+      style: {
+        padding: "10px 12px",
+        flex: 1,
+        display: "flex",
+        flexDirection: "column",
+        gap: 3
+      }
+    }, ws.items.length === 0 && /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 12.5,
+        color: "#B7BBB4",
+        padding: "8px 4px",
+        fontStyle: "italic"
+      }
+    }, "No items yet"), ws.items.map(item => {
+      const isOpen = !!expanded[item.id];
+      return /*#__PURE__*/React.createElement("div", {
+        key: item.id,
+        style: {
+          borderRadius: 8,
+          background: isOpen ? dark ? "rgba(15,139,141,0.15)" : "#F1F9F7" : "transparent"
+        }
+      }, /*#__PURE__*/React.createElement("div", {
+        className: "ws-item",
+        style: {
+          display: "flex",
+          alignItems: "flex-start",
+          gap: 8,
+          padding: "7px 6px"
+        }
+      }, /*#__PURE__*/React.createElement("input", {
+        type: "checkbox",
+        checked: item.done,
+        onChange: () => toggleItem(ws.id, item.id),
+        className: "no-print",
+        style: {
+          marginTop: 3,
+          accentColor: TEAL,
+          cursor: "pointer",
+          flexShrink: 0,
+          width: 15,
+          height: 15
+        }
+      }), /*#__PURE__*/React.createElement("span", {
+        className: "print-only",
+        style: {
+          marginTop: 4
+        }
+      }, item.done ? /*#__PURE__*/React.createElement(IconCheckCircle, {
+        size: 13,
+        color: "#0E9B7A"
+      }) : /*#__PURE__*/React.createElement(IconCircle, {
+        size: 13,
+        color: "#999"
+      })), /*#__PURE__*/React.createElement("div", {
+        onClick: () => toggleExpand(item.id),
+        style: {
+          flex: 1,
+          cursor: "pointer",
+          display: "flex",
+          alignItems: "center",
+          gap: 6
+        }
+      }, /*#__PURE__*/React.createElement("input", {
+        value: item.text,
+        onClick: e => e.stopPropagation(),
+        onChange: e => editItemField(ws.id, item.id, "text", e.target.value),
+        onBlur: commitEdit,
+        className: "no-print",
+        style: {
+          flex: 1,
+          border: "none",
+          background: "transparent",
+          fontSize: 13.5,
+          lineHeight: 1.45,
+          color: item.done ? "#9CA3AF" : textMain,
+          textDecoration: item.done ? "line-through" : "none",
+          padding: "2px 0"
+        }
+      }), /*#__PURE__*/React.createElement("span", {
+        className: "print-only",
+        style: {
+          fontSize: 13.5,
+          color: item.done ? "#999" : "#111",
+          textDecoration: item.done ? "line-through" : "none"
+        }
+      }, item.text), item.note && !isOpen && /*#__PURE__*/React.createElement(IconNote, {
+        size: 11,
+        color: TEAL,
+        className: "no-print"
+      }), /*#__PURE__*/React.createElement(IconChevronDown, {
+        size: 13,
+        color: "#B7BBB4",
+        className: "no-print",
+        style: {
+          transform: isOpen ? "rotate(180deg)" : "none",
+          transition: "transform 0.15s"
+        }
+      })), /*#__PURE__*/React.createElement("button", {
+        onClick: () => removeItem(ws.id, item.id),
+        className: "item-actions no-print",
+        title: "Delete item",
+        style: {
+          transition: "opacity 0.1s",
+          background: "none",
+          border: "none",
+          cursor: "pointer",
+          color: "#B7BBB4",
+          marginTop: 1,
+          padding: 4
+        }
+      }, /*#__PURE__*/React.createElement(IconX, {
+        size: 13
+      }))), isOpen && /*#__PURE__*/React.createElement("div", {
+        className: "expand-panel no-print",
+        style: {
+          padding: "0 10px 12px 34px"
+        }
+      }, /*#__PURE__*/React.createElement("textarea", {
+        value: item.note,
+        onChange: e => editItemField(ws.id, item.id, "note", e.target.value),
+        onBlur: commitEdit,
+        placeholder: "Notes, context, discussion points…",
+        rows: 3,
+        style: {
+          width: "100%",
+          background: bgSubtle,
+          border: `1px solid ${line}`,
+          borderRadius: 8,
+          padding: "9px 11px",
+          fontSize: 12.5,
+          color: textMain,
+          resize: "vertical",
+          lineHeight: 1.5
+        }
+      })), item.note && /*#__PURE__*/React.createElement("div", {
+        className: "print-only",
+        style: {
+          padding: "0 10px 10px 34px",
+          fontSize: 11.5,
+          color: "#555"
+        }
+      }, item.note));
+    })), /*#__PURE__*/React.createElement("div", {
+      className: "no-print",
+      style: {
+        padding: "8px 12px 12px",
+        display: "flex",
+        gap: 6
+      }
+    }, /*#__PURE__*/React.createElement("input", {
+      placeholder: "Add item…",
+      value: newItemText[ws.id] || "",
+      onChange: e => setNewItemText({
+        ...newItemText,
+        [ws.id]: e.target.value
+      }),
+      onKeyDown: e => e.key === "Enter" && addItem(ws.id),
+      style: {
+        flex: 1,
+        border: `1px solid ${line}`,
+        background: bgSubtle,
+        borderRadius: 8,
+        padding: "8px 11px",
+        fontSize: 12.5,
+        color: textMain
+      }
+    }), /*#__PURE__*/React.createElement("button", {
+      onClick: () => addItem(ws.id),
+      style: {
+        border: "none",
+        background: TEAL,
+        color: "#fff",
+        borderRadius: 8,
+        width: 32,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        cursor: "pointer"
+      }
+    }, /*#__PURE__*/React.createElement(IconPlus, {
+      size: 14,
+      color: "#fff"
+    }))));
+  }), /*#__PURE__*/React.createElement("div", {
+    className: "no-print",
+    style: {
+      border: `1.5px dashed ${line}`,
+      borderRadius: 14,
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      minHeight: 160,
+      padding: 16,
+      background: bgSubtle
+    }
+  }, addingWs ? /*#__PURE__*/React.createElement("div", {
+    style: {
+      width: "100%",
+      display: "flex",
+      flexDirection: "column",
+      gap: 8
+    }
+  }, /*#__PURE__*/React.createElement("input", {
+    autoFocus: true,
+    placeholder: "New box name, e.g. Legal Review…",
+    value: newWsName,
+    onChange: e => setNewWsName(e.target.value),
+    onKeyDown: e => e.key === "Enter" && addWorkstream(),
+    style: {
+      border: `1px solid ${line}`,
+      background: bgSubtle,
+      color: textMain,
+      borderRadius: 8,
+      padding: "9px 11px",
+      fontSize: 13
+    }
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 8
+    }
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: addWorkstream,
+    style: {
+      flex: 1,
+      border: "none",
+      background: `linear-gradient(135deg, ${EMERALD}, ${TEAL_DEEP})`,
+      color: "#fff",
+      borderRadius: 8,
+      padding: "9px 0",
+      fontSize: 12.5,
+      fontWeight: 600,
+      cursor: "pointer"
+    }
+  }, "Create box"), /*#__PURE__*/React.createElement("button", {
+    onClick: () => {
+      setAddingWs(false);
+      setNewWsName("");
+    },
+    style: {
+      flex: 1,
+      border: `1px solid ${line}`,
+      background: bgCard,
+      color: textMuted,
+      borderRadius: 8,
+      padding: "9px 0",
+      fontSize: 12.5,
+      cursor: "pointer"
+    }
+  }, "Cancel"))) : /*#__PURE__*/React.createElement("button", {
+    onClick: () => setAddingWs(true),
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 8,
+      background: "none",
+      border: "none",
+      color: TEAL,
+      fontSize: 14,
+      fontWeight: 600,
+      cursor: "pointer"
+    }
+  }, /*#__PURE__*/React.createElement(IconPlus, {
+    size: 18
+  }), " Add a new box"))), /*#__PURE__*/React.createElement("div", {
+    className: "no-print",
+    style: {
+      padding: "0 40px 34px"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "card",
+    style: {
+      borderRadius: 14,
+      overflow: "hidden"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      padding: "15px 18px",
+      borderBottom: `1px solid ${line}`,
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 8
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 8
+    }
+  }, /*#__PURE__*/React.createElement(IconNote, {
+    size: 15,
+    color: TEAL
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 15,
+      fontWeight: 700,
+      fontFamily: "'Space Grotesk', sans-serif",
+      color: textMain
+    }
+  }, "Notes"), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 11,
+      color: textMuted,
+      fontFamily: "'JetBrains Mono', monospace"
+    }
+  }, notesSaveState === "saving" ? "Saving…" : notesSaveState === "saved" ? "Saved ✓" : "")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 8
+    }
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: addNote,
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 6,
+      background: TEAL,
+      border: "none",
+      color: "#fff",
+      borderRadius: 8,
+      padding: "7px 13px",
+      fontSize: 12.5,
+      fontWeight: 600,
+      cursor: "pointer"
+    }
+  }, /*#__PURE__*/React.createElement(IconPlus, {
+    size: 13,
+    color: "#fff"
+  }), " Add note"), /*#__PURE__*/React.createElement("button", {
+    onClick: handleExportNotes,
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 6,
+      background: bgCard,
+      border: `1px solid ${line}`,
+      color: TEAL,
+      borderRadius: 8,
+      padding: "7px 13px",
+      fontSize: 12.5,
+      fontWeight: 600,
+      cursor: "pointer"
+    }
+  }, /*#__PURE__*/React.createElement(IconDownload, {
+    size: 13,
+    color: TEAL
+  }), " Export all as HTML"))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      padding: "14px 18px",
+      display: "flex",
+      flexDirection: "column",
+      gap: 14
+    }
+  }, notesList.length === 0 && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 12.5,
+      color: "#B7BBB4",
+      fontStyle: "italic",
+      padding: "6px 0"
+    }
+  }, "No notes yet — click \"Add note\" to start one."), notesList.map(note => /*#__PURE__*/React.createElement("div", {
+    key: note.id,
+    style: {
+      border: `1px solid ${line}`,
+      borderRadius: 10,
+      overflow: "auto",
+      resize: "both",
+      minWidth: 260,
+      minHeight: 140,
+      display: "flex",
+      flexDirection: "column"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 8,
+      padding: "8px 10px",
+      background: bgSubtle,
+      borderBottom: `1px solid ${line}`,
+      flexShrink: 0
+    }
+  }, /*#__PURE__*/React.createElement("input", {
+    value: note.title,
+    onChange: e => updateNoteField(note.id, "title", e.target.value),
+    onBlur: commitNotes,
+    placeholder: "Note title…",
+    style: {
+      flex: 1,
+      border: "none",
+      background: "transparent",
+      fontSize: 13.5,
+      fontWeight: 600,
+      color: textMain,
+      padding: "2px 4px"
+    }
+  }), /*#__PURE__*/React.createElement("button", {
+    onClick: () => exportSingleNoteHtml(note),
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 5,
+      background: "none",
+      border: `1px solid ${line}`,
+      cursor: "pointer",
+      color: TEAL,
+      padding: "4px 9px",
+      borderRadius: 6,
+      fontSize: 11.5,
+      fontWeight: 600
+    },
+    title: "Export this note as HTML"
+  }, /*#__PURE__*/React.createElement(IconDownload, {
+    size: 11,
+    color: TEAL
+  }), " Export"), /*#__PURE__*/React.createElement("button", {
+    onClick: () => removeNote(note.id),
+    style: {
+      background: "none",
+      border: "none",
+      cursor: "pointer",
+      color: "#B7BBB4",
+      padding: 4
+    },
+    title: "Delete note"
+  }, /*#__PURE__*/React.createElement(IconX, {
+    size: 13
+  }))), /*#__PURE__*/React.createElement("textarea", {
+    value: note.text,
+    onChange: e => updateNoteField(note.id, "text", e.target.value),
+    onBlur: commitNotes,
+    placeholder: "Write here…",
+    style: {
+      width: "100%",
+      flex: 1,
+      background: bgCard,
+      border: "none",
+      padding: "10px 12px",
+      fontSize: 13,
+      color: textMain,
+      resize: "none",
+      lineHeight: 1.6,
+      minHeight: 90
+    }
+  })))))), /*#__PURE__*/React.createElement("div", {
+    className: "no-print",
+    style: {
+      padding: "0 40px 24px",
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "center",
+      fontSize: 10.5,
+      color: "#9CA3AF"
+    }
+  }, /*#__PURE__*/React.createElement("span", null, "© FE fundinfo, Company confidential \xA0|\xA0 STRICTLY NOT FOR DISTRIBUTION"), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontWeight: 700,
+      color: TEAL,
+      fontFamily: "'Space Grotesk', sans-serif",
+      fontSize: 13
+    }
+  }, "FE fundinfo")), confirmDialog && /*#__PURE__*/React.createElement("div", {
+    className: "no-print",
+    style: {
+      position: "fixed",
+      inset: 0,
+      background: "rgba(20,25,30,0.4)",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      zIndex: 1000
+    },
+    onClick: () => setConfirmDialog(null)
+  }, /*#__PURE__*/React.createElement("div", {
+    onClick: e => e.stopPropagation(),
+    style: {
+      background: bgCard,
+      borderRadius: 14,
+      padding: "24px 26px",
+      maxWidth: 380,
+      width: "90%",
+      boxShadow: "0 20px 60px rgba(0,0,0,0.25)"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "flex-start",
+      gap: 12,
+      marginBottom: 18
+    }
+  }, /*#__PURE__*/React.createElement(IconAlert, {
+    size: 20,
+    color: "#C25450"
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 14.5,
+      color: textMain,
+      lineHeight: 1.5
+    }
+  }, confirmDialog.message)), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 10,
+      justifyContent: "flex-end"
+    }
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: () => setConfirmDialog(null),
+    style: {
+      border: `1px solid ${line}`,
+      background: bgCard,
+      color: textMuted,
+      borderRadius: 8,
+      padding: "9px 16px",
+      fontSize: 13,
+      fontWeight: 600,
+      cursor: "pointer"
+    }
+  }, "Cancel"), /*#__PURE__*/React.createElement("button", {
+    onClick: confirmDialog.onConfirm,
+    style: {
+      border: "none",
+      background: "linear-gradient(135deg, #E07A76, #C25450)",
+      color: "#fff",
+      borderRadius: 8,
+      padding: "9px 16px",
+      fontSize: 13,
+      fontWeight: 600,
+      cursor: "pointer"
+    }
+  }, "Delete")))));
+}
+ReactDOM.createRoot(document.getElementById('root')).render(/*#__PURE__*/React.createElement(Tracker, null));
+
+</script>
+</body>
+</html>
