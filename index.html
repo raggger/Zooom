@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Finscape Integration Tracker</title>
+<title>Zooom</title>
 <meta name="robots" content="noindex, nofollow" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
@@ -85,9 +85,9 @@ const STATUS_KEYS = Object.keys(STATUS);
 const TEAL = "#0F8B8D";
 const TEAL_DEEP = "#0B6E70";
 const EMERALD = "#1FD9A0";
-const STORAGE_KEY = "finscape-tracker-data";
-const NOTES_STORAGE_KEY = "finscape-tracker-notes";
-const DARKMODE_STORAGE_KEY = "finscape-tracker-darkmode";
+const STORAGE_KEY = "zooom-tracker-data";
+const NOTES_STORAGE_KEY = "zooom-tracker-notes";
+const DARKMODE_STORAGE_KEY = "zooom-tracker-darkmode";
 const DEFAULT_DATA = {
   workstreams: [{
     id: "wsA",
@@ -428,6 +428,35 @@ const IconMinimize = p => /*#__PURE__*/React.createElement(Icon, {
     y2: "14"
   }))
 });
+const IconGrip = p => /*#__PURE__*/React.createElement(Icon, {
+  ...p,
+  path: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("circle", {
+    cx: "9",
+    cy: "6",
+    r: "1"
+  }), /*#__PURE__*/React.createElement("circle", {
+    cx: "15",
+    cy: "6",
+    r: "1"
+  }), /*#__PURE__*/React.createElement("circle", {
+    cx: "9",
+    cy: "12",
+    r: "1"
+  }), /*#__PURE__*/React.createElement("circle", {
+    cx: "15",
+    cy: "12",
+    r: "1"
+  }), /*#__PURE__*/React.createElement("circle", {
+    cx: "9",
+    cy: "18",
+    r: "1"
+  }), /*#__PURE__*/React.createElement("circle", {
+    cx: "15",
+    cy: "18",
+    r: "1"
+  })),
+  strokeWidth: 2.5
+});
 const STATUS_ICON = {
   "Completed": IconCheckCircle,
   "In - progress": IconClock,
@@ -447,6 +476,8 @@ function Tracker() {
   const [notesSaveState, setNotesSaveState] = useState("idle");
   const [darkMode, setDarkMode] = useState(false);
   const [expandedNoteId, setExpandedNoteId] = useState(null);
+  const [draggedNoteId, setDraggedNoteId] = useState(null);
+  const [dragOverNoteId, setDragOverNoteId] = useState(null);
   useEffect(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
@@ -688,6 +719,16 @@ function Tracker() {
   function commitNotes() {
     persistNotes(notesList);
   }
+  function reorderNotes(draggedId, targetId) {
+    if (draggedId === targetId) return;
+    const list = [...notesList];
+    const fromIdx = list.findIndex(n => n.id === draggedId);
+    const toIdx = list.findIndex(n => n.id === targetId);
+    if (fromIdx === -1 || toIdx === -1) return;
+    const [moved] = list.splice(fromIdx, 1);
+    list.splice(toIdx, 0, moved);
+    persistNotes(list);
+  }
   function removeNote(noteId) {
     const note = notesList.find(n => n.id === noteId);
     setConfirmDialog({
@@ -710,7 +751,7 @@ function Tracker() {
 </style></head>
 <body>
   <h1>${esc(note.title || "Untitled note")}</h1>
-  <div class="meta">Exported ${new Date().toLocaleString()} · Finscape Integration Tracker</div>
+  <div class="meta">Exported ${new Date().toLocaleString()} · Zooom</div>
   <pre>${esc(note.text)}</pre>
 </body></html>`;
     const blob = new Blob([html], {
@@ -737,7 +778,7 @@ function Tracker() {
       <pre>${esc(n.text)}</pre>
     </section>`).join("\n");
     const html = `<!DOCTYPE html>
-<html><head><meta charset="UTF-8"><title>Finscape Tracker Notes</title>
+<html><head><meta charset="UTF-8"><title>Zooom Notes</title>
 <style>
   body { font-family: -apple-system, Segoe UI, Arial, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 20px; color: #1A2027; line-height: 1.6; }
   h1 { font-size: 20px; color: #0B6E70; border-bottom: 2px solid #E7E9E6; padding-bottom: 10px; }
@@ -747,7 +788,7 @@ function Tracker() {
   section { border-bottom: 1px solid #F0F0EE; padding-bottom: 14px; }
 </style></head>
 <body>
-  <h1>Finscape Integration Tracker — Notes</h1>
+  <h1>Zooom — Notes</h1>
   <div class="meta">Exported ${new Date().toLocaleString()}</div>
   ${sections || "<p>No notes yet.</p>"}
 </body></html>`;
@@ -757,7 +798,7 @@ function Tracker() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `finscape-notes-${new Date().toISOString().slice(0, 10)}.html`;
+    a.download = `zooom-notes-${new Date().toISOString().slice(0, 10)}.html`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -1579,8 +1620,9 @@ function Tracker() {
     style: {
       padding: "14px 18px",
       display: "flex",
-      flexDirection: "column",
-      gap: 14
+      flexWrap: "wrap",
+      gap: 14,
+      alignItems: "flex-start"
     }
   }, notesList.length === 0 && /*#__PURE__*/React.createElement("div", {
     style: {
@@ -1591,27 +1633,67 @@ function Tracker() {
     }
   }, "No notes yet — click \"Add note\" to start one."), notesList.map(note => /*#__PURE__*/React.createElement("div", {
     key: note.id,
+    draggable: true,
+    onDragStart: e => {
+      setDraggedNoteId(note.id);
+      e.dataTransfer.effectAllowed = "move";
+    },
+    onDragOver: e => {
+      e.preventDefault();
+      if (draggedNoteId && draggedNoteId !== note.id) setDragOverNoteId(note.id);
+    },
+    onDragLeave: () => setDragOverNoteId(prev => prev === note.id ? null : prev),
+    onDrop: e => {
+      e.preventDefault();
+      if (draggedNoteId) reorderNotes(draggedNoteId, note.id);
+      setDraggedNoteId(null);
+      setDragOverNoteId(null);
+    },
+    onDragEnd: () => {
+      setDraggedNoteId(null);
+      setDragOverNoteId(null);
+    },
     style: {
-      border: `1px solid ${line}`,
+      width: 340,
+      minWidth: 260,
+      flex: "0 0 340px",
+      opacity: draggedNoteId === note.id ? 0.4 : 1
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      border: `1px solid ${dragOverNoteId === note.id ? TEAL : line}`,
       borderRadius: 10,
       overflow: "auto",
       resize: "both",
       minWidth: 260,
       minHeight: 140,
+      width: "100%",
       display: "flex",
-      flexDirection: "column"
+      flexDirection: "column",
+      boxShadow: dragOverNoteId === note.id ? `0 0 0 2px ${TEAL}33` : "none",
+      transition: "border-color 0.1s, box-shadow 0.1s"
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
       alignItems: "center",
-      gap: 8,
+      gap: 6,
       padding: "8px 10px",
       background: bgSubtle,
       borderBottom: `1px solid ${line}`,
       flexShrink: 0
     }
-  }, /*#__PURE__*/React.createElement("input", {
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      cursor: "grab",
+      display: "flex",
+      color: "#B7BBB4",
+      flexShrink: 0
+    },
+    title: "Drag to reorder"
+  }, /*#__PURE__*/React.createElement(IconGrip, {
+    size: 13
+  })), /*#__PURE__*/React.createElement("input", {
     value: note.title,
     onChange: e => updateNoteField(note.id, "title", e.target.value),
     onBlur: commitNotes,
@@ -1673,24 +1755,7 @@ function Tracker() {
       lineHeight: 1.6,
       minHeight: 90
     }
-  })))))), /*#__PURE__*/React.createElement("div", {
-    className: "no-print",
-    style: {
-      padding: "0 40px 24px",
-      display: "flex",
-      justifyContent: "space-between",
-      alignItems: "center",
-      fontSize: 10.5,
-      color: "#9CA3AF"
-    }
-  }, /*#__PURE__*/React.createElement("span", null, "© FE fundinfo, Company confidential \xA0|\xA0 STRICTLY NOT FOR DISTRIBUTION"), /*#__PURE__*/React.createElement("span", {
-    style: {
-      fontWeight: 700,
-      color: TEAL,
-      fontFamily: "'Space Grotesk', sans-serif",
-      fontSize: 13
-    }
-  }, "FE fundinfo")), confirmDialog && /*#__PURE__*/React.createElement("div", {
+  }))))))), confirmDialog && /*#__PURE__*/React.createElement("div", {
     className: "no-print",
     style: {
       position: "fixed",
